@@ -14,7 +14,7 @@
 declare(strict_types=1);
 
 const SITE = 'https://nazario88.github.io';
-const SITE_URL = SITE . '/git-de-barbarie/';
+const SITE_URL = SITE . '/gitophone/';
 // Empreinte SHA-256 de la clé d'installation
 const SETUP_HASH = '80fc0e75a11198a0c8108615d41c708455ff99988cbbb1810e11ce9891753514';
 

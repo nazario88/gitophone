@@ -1,6 +1,6 @@
 # Gitophone
 
-Écoute ton année de code : **https://nazario88.github.io/git-de-barbarie/**
+Écoute ton année de code : **https://nazario88.github.io/gitophone/**
 
 ![Un graphe de contributions et les pistes musicales qui en sont tirées](og.png)
 
