@@ -1,8 +1,10 @@
 // Extrait vidéo : on filme le carton pendant qu'il joue, sans quitter le navigateur.
-import { drawFrame } from './card.js';
+import { drawScene } from './view.js';
 
 const TYPES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 export const videoType = () => (typeof MediaRecorder === 'undefined' ? null : TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || null);
+
+const drawFrame = (g, piece, pos, muted, text) => drawScene(g, piece, { w: 1280, h: 720, pos, live: true, muted, text });
 
 export async function recordClip(player, start, seconds, text, { onProgress, signal }) {
   const { piece } = player;

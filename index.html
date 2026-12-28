@@ -3,125 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'self'">
-<title>Git de Barbarie : tes commits en musique</title>
-<meta name="description" content="Ton année de commits GitHub devient un carton d'orgue de Barbarie que tu peux écouter et partager. Sans connexion, sans stockage.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src blob:; connect-src https://api.github.com https://www.innospira.fr; base-uri 'none'; form-action 'self'">
+<title>Git de Barbarie : écoute ton année de code</title>
+<meta name="description" content="Transforme ton année de commits GitHub en un morceau de musique à écouter, télécharger et partager. Rien n'est conservé.">
 <link rel="canonical" href="https://nazario88.github.io/git-de-barbarie/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Git de Barbarie">
-<meta property="og:description" content="Ton année de commits, jouée à l'orgue de Barbarie.">
+<meta property="og:title" content="Écoute ton année de code">
+<meta property="og:description" content="Git de Barbarie transforme tes commits GitHub en musique.">
 <meta property="og:url" content="https://nazario88.github.io/git-de-barbarie/">
 <meta property="og:image" content="https://nazario88.github.io/git-de-barbarie/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="675">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#F7B3C6">
+<meta name="theme-color" content="#0F1218">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="js/app.js"></script>
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="js/app.js?v=2"></script>
 </head>
 <body>
-<header class="hero wrap">
-  <div>
-    <h1>Git de Barbarie</h1>
-    <p class="lead" data-t="lead">Ton année de commits devient un carton perforé, et l'orgue la joue. Une semaine fait une mesure, un jour fait un temps.</p>
-  </div>
-  <form id="form" method="get" action="./">
-    <div class="field">
-      <label for="user" data-t="user">Pseudo GitHub</label>
-      <input id="user" name="u" type="text" required maxlength="39" pattern="@?[A-Za-z0-9](?:[A-Za-z0-9\-]*)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" data-error="user-error" aria-invalid="false">
-      <span id="user-error" class="error" data-t="userError">Entre un pseudo GitHub : lettres, chiffres et tirets.</span>
-    </div>
-    <div class="field year">
-      <label for="year" data-t="year">Année</label>
-      <select id="year" name="y"></select>
-    </div>
-    <button class="main" type="submit" data-t="compose">Composer</button>
-    <p id="status" role="status"></p>
-  </form>
+<header class="bar wrap">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Git de Barbarie</a>
+  <nav><a href="https://github.com/nazario88/git-de-barbarie" data-t="source">Code source</a><button id="lang" type="button" class="plain">English</button></nav>
 </header>
 
 <main>
-  <section class="organ" aria-labelledby="piece-title">
-    <canvas id="card" role="img" aria-label=""></canvas>
-    <input id="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Position">
-    <div class="deck wrap">
-      <div id="crank" class="crank" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><g id="wheel"><circle cx="60" cy="60" r="50"/><path d="M60 14v92M14 60h92M27.500 27.500l65 65M92.500 27.500l-65 65"/><circle class="hub" cx="60" cy="60" r="13"/><circle class="knob" cx="60" cy="13" r="11"/></g></svg>
-      </div>
-      <button id="play" class="main play" type="button">Jouer</button>
-      <div class="piece">
-        <h2 id="piece-title"></h2>
-        <p id="piece-line"></p>
-      </div>
-      <p class="hint" data-t="crank">Attrape la manivelle pour tourner toi-même : la musique suit ta vitesse.</p>
-    </div>
-  </section>
-
-  <section class="after wrap">
+  <section class="hero wrap">
     <div>
-      <h2 data-t="band">L'orchestre</h2>
-      <p id="band-intro"></p>
-      <ul id="band"></ul>
+      <h1 data-t="h1">Écoute ton année de code</h1>
+      <p class="lead" data-t="lead">Chaque projet devient un instrument, chaque semaine une mesure. Entre ton pseudo GitHub pour entendre ce que tu as construit.</p>
     </div>
-    <div id="share">
-      <h2 data-t="share">Partager</h2>
-      <p id="share-note"></p>
-      <div class="actions">
-        <a id="to-x" class="btn" target="_blank" rel="noopener" data-t="toX">Publier sur X</a>
-        <a id="to-bsky" class="btn" target="_blank" rel="noopener" data-t="toBsky">Publier sur Bluesky</a>
-        <span class="copy"><button class="btn" type="button" command="--copy" commandfor="link" data-t="copyLink">Copier le lien</button><span class="tip" role="status"></span></span>
-        <button id="native" class="btn" type="button" hidden data-t="native">Autres applis</button>
-      </div>
-      <input id="link" class="link" type="text" readonly aria-label="Lien du morceau">
-      <h3 data-t="files">Emporter le morceau</h3>
-      <div class="actions">
-        <button id="get-video" class="btn" type="button" data-t="video">Vidéo de 30 secondes</button>
-        <button id="get-image" class="btn" type="button" data-t="image">Affiche de l'année</button>
-        <button id="get-wav" class="btn" type="button" data-t="wav">Morceau entier (WAV)</button>
-      </div>
-      <p id="file-status" role="status"></p>
+    <div>
+      <form id="form" method="get" action="./">
+        <div class="field grow">
+          <label for="user" data-t="user">Pseudo GitHub</label>
+          <input id="user" name="u" type="text" required maxlength="39" pattern="@?[A-Za-z0-9](?:[A-Za-z0-9\-]*)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" data-error="user-error" aria-invalid="false">
+          <span id="user-error" class="error" data-t="userError">Entre un pseudo GitHub : lettres, chiffres et tirets.</span>
+        </div>
+        <div class="field">
+          <label for="year" data-t="year">Année</label>
+          <select id="year" name="y"></select>
+        </div>
+        <button class="btn primary" type="submit" data-t="compose">Composer</button>
+      </form>
+      <button id="open-private" class="plain" type="button" data-t="addPrivate">Ajouter mes projets privés</button>
+      <p id="status" role="status"></p>
     </div>
   </section>
 
-  <section class="private">
-    <div class="wrap">
-      <h2 data-t="privTitle">Tes dépôts sont privés ?</h2>
-      <div class="cols">
-        <div>
-          <p data-t="priv1">GitHub ne montre ici que tes commits publics. Pour jouer aussi les autres, lance cette commande dans le dossier qui contient tes projets : elle écrit les dates de tes commits dans un fichier.</p>
-          <p data-t="priv2">Le fichier est lu par ton navigateur et n'est envoyé nulle part. Il contient des noms de dossiers et des dates, jamais de code ni de messages.</p>
-          <label class="btn file" for="file"><span data-t="pick">Choisir commits.txt</span></label>
-          <input id="file" class="visually-hidden" type="file" accept=".txt,text/plain" multiple>
-          <p id="file-error" role="status"></p>
-        </div>
-        <div>
-          <h3>macOS, Linux, Git Bash</h3>
-          <div class="cmd"><pre tabindex="0"><code id="sh"></code></pre><span class="copy"><button class="btn" type="button" command="--copy" commandfor="sh" data-t="copySh">Copier la commande Bash</button><span class="tip" role="status"></span></span></div>
-          <h3>PowerShell</h3>
-          <div class="cmd"><pre tabindex="0"><code id="ps"></code></pre><span class="copy"><button class="btn" type="button" command="--copy" commandfor="ps" data-t="copyPs">Copier la commande PowerShell</button><span class="tip" role="status"></span></span></div>
-        </div>
+  <section class="stage" aria-labelledby="piece-title">
+    <div class="top">
+      <button id="play" class="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.500v15l13-7.500z"/><path class="i-pause" d="M6 4.500h4.200v15H6zM13.800 4.500H18v15h-4.200z"/></svg></button>
+      <div class="piece"><h2 id="piece-title"></h2><p id="piece-line"></p></div>
+      <div class="tools">
+        <label class="speed"><span data-t="speed">Vitesse</span>
+          <select id="speed"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select></label>
+        <label class="volume"><span data-t="volume">Volume</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+        <button id="open-share" class="btn" type="button" data-t="share">Partager</button>
       </div>
     </div>
+    <p id="nudge" hidden><span id="nudge-text"></span> <button id="nudge-go" class="plain" type="button" data-t="addPrivate">Ajouter mes projets privés</button></p>
+    <div class="score">
+      <div class="heads"><div class="days" aria-hidden="true"><span></span><span></span><span></span></div><ul id="band"></ul></div>
+      <canvas id="view" role="img" aria-label=""></canvas>
+    </div>
+    <div class="time"><span id="now">0:00</span><input id="seek" type="range" min="0" max="100" step="0.1" value="0"><span id="total">0:00</span></div>
   </section>
 
   <section class="how wrap">
-    <h2 data-t="howTitle">Comment l'orgue lit ton année</h2>
+    <h2 data-t="howTitle">Ce que tu entends</h2>
     <dl>
-      <div><dt data-t="h1t">Tes projets sont les instruments</dt><dd data-t="h1">Le plus actif prend la flûte, les quatre suivants le célesta, le pizzicato, le basson et le marimba. Tous les autres se partagent les grelots.</dd></div>
-      <div><dt data-t="h2t">L'heure donne la hauteur</dt><dd data-t="h2">Les commits de la nuit sonnent dans le grave, ceux du soir dans l'aigu. L'après-midi et le soir tombent à contretemps.</dd></div>
-      <div><dt data-t="h3t">La nuit fait passer en mineur</dt><dd data-t="h3">Un mois plus nocturne que ta moyenne de l'année change de mode. Il redevient majeur quand tu dors mieux.</dd></div>
-      <div><dt data-t="h4t">L'intensité amène la fanfare</dt><dd data-t="h4">Une semaine calme n'a qu'une basse. Une semaine chargée reçoit les accords, puis la grosse caisse et les cymbales.</dd></div>
-      <div><dt data-t="h5t">Les pauses s'entendent</dt><dd data-t="h5">Sans commit, il ne reste qu'un bourdon. Au-delà de deux semaines, le silence est replié dans le carton.</dd></div>
+      <div><dt data-t="h1t">Les instruments sont tes projets</dt><dd data-t="p1">Les cinq plus actifs ont chacun le leur. Les autres se partagent les grelots. Coupe une piste pour isoler un projet.</dd></div>
+      <div><dt data-t="h2t">La hauteur suit l'heure</dt><dd data-t="p2">Les commits de nuit sonnent grave, ceux du soir sonnent aigu. Un mois plus nocturne que les autres passe en mineur.</dd></div>
+      <div><dt data-t="h3t">Le rythme suit l'activité</dt><dd data-t="p3">Une semaine calme n'a qu'une basse. Une semaine chargée fait entrer les accords, puis la batterie.</dd></div>
     </dl>
   </section>
 </main>
 
 <footer class="wrap">
-  <p data-t="privacy">Aucun compte, aucun cookie, aucune mesure d'audience. Le site interroge directement l'API publique de GitHub depuis ton navigateur et oublie tout quand tu fermes la page.</p>
-  <p><button id="lang" class="text" type="button">English</button> <a href="https://github.com/nazario88/git-de-barbarie" data-t="source">Voir le code</a> <span data-t="unaffiliated">Projet indépendant, sans lien avec GitHub.</span></p>
+  <p data-t="privacy">Aucun compte, aucun cookie, aucune mesure d'audience. Tes données restent dans ton navigateur et disparaissent quand tu fermes la page.</p>
+  <p data-t="unaffiliated">Projet indépendant, sans lien avec GitHub.</p>
 </footer>
+
+<dialog id="share" closedby="any" aria-labelledby="share-title">
+  <div class="dhead"><h2 id="share-title" data-t="shareTitle">Partager le morceau</h2><button class="btn small" type="button" data-close data-t="close">Fermer</button></div>
+  <canvas id="poster" role="img" aria-label=""></canvas>
+  <div class="linkrow"><input id="link" type="text" readonly><span class="copy"><button class="btn primary" type="button" command="--copy" commandfor="link" data-t="copyLink">Copier le lien</button><span class="tip" role="status"></span></span></div>
+  <p id="share-note" class="note"></p>
+  <div class="row">
+    <a id="to-x" class="btn" target="_blank" rel="noopener">X</a>
+    <a id="to-bsky" class="btn" target="_blank" rel="noopener">Bluesky</a>
+    <a id="to-in" class="btn" target="_blank" rel="noopener">LinkedIn</a>
+    <button id="native" class="btn" type="button" hidden data-t="native">Autres applis</button>
+  </div>
+  <h3 data-t="files">Télécharger</h3>
+  <div class="row">
+    <button id="get-video" class="btn" type="button" data-t="video">Vidéo, 30 s</button>
+    <button id="get-image" class="btn" type="button" data-t="image">Image</button>
+    <button id="get-wav" class="btn" type="button" data-t="wav">Audio complet</button>
+  </div>
+  <p id="file-status" class="note" role="status"></p>
+</dialog>
+
+<dialog id="private" closedby="any" aria-labelledby="private-title">
+  <div class="dhead"><h2 id="private-title" data-t="privTitle">Ajouter tes projets privés</h2><button class="btn small" type="button" data-close data-t="close">Fermer</button></div>
+  <div id="authorize">
+    <p data-t="priv1">GitHub ouvre une fenêtre où tu choisis les dépôts à faire jouer. L'accès est en lecture seule.</p>
+    <p data-t="priv2">Le site ne lit que les dates et les noms de dépôts. Il coupe son accès dès que la lecture est finie.</p>
+    <button id="connect" class="btn primary wide" type="button" data-t="connect">Autoriser sur GitHub</button>
+    <p id="connect-status" class="note" role="status"></p>
+  </div>
+  <details id="by-file"><summary data-t="byFile">Sans autorisation, avec un fichier</summary>
+    <p data-t="file1">Lance cette commande dans le dossier qui contient tes projets. Elle écrit les dates de tes commits dans un fichier, que ton navigateur lit sans l'envoyer.</p>
+    <h3>macOS, Linux, Git Bash</h3>
+    <div class="cmd"><pre tabindex="0"><code id="sh"></code></pre><span class="copy"><button class="btn small" type="button" command="--copy" commandfor="sh" data-t="copySh">Copier la commande Bash</button><span class="tip" role="status"></span></span></div>
+    <h3>PowerShell</h3>
+    <div class="cmd"><pre tabindex="0"><code id="ps"></code></pre><span class="copy"><button class="btn small" type="button" command="--copy" commandfor="ps" data-t="copyPs">Copier la commande PowerShell</button><span class="tip" role="status"></span></span></div>
+    <input id="file" class="visually-hidden" type="file" accept=".txt,text/plain" multiple>
+    <label class="btn primary wide" for="file" data-t="pick">Choisir commits.txt</label>
+    <p id="file-error" class="note" role="status"></p>
+  </details>
+</dialog>
 <div id="announcer" class="visually-hidden" aria-live="polite"></div>
 </body>
 </html>

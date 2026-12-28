@@ -59,6 +59,59 @@ export async function fromGitHub(user, year, onProgress = () => {}) {
   return { commits, total: Math.round(commits.reduce((s, c) => s + (c.weight || 1), 0)), sampled: total > 500 };
 }
 
+/**
+ * Avec une autorisation : les dépôts choisis par la personne, publics et privés, puis ses autres commits publics.
+ * Le jeton ne quitte pas cette fonction.
+ */
+export async function fromToken(token, year, onProgress = () => {}) {
+  const get = async (path) => {
+    let res;
+    try {
+      res = await fetch(`https://api.github.com${path}`, {
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
+      });
+    } catch { throw new SourceError('network'); }
+    if (res.status === 409 || res.status === 404) return []; // dépôt vide ou retiré entre-temps
+    if (res.status === 403 || res.status === 429) throw new SourceError('limit', { seconds: Number(res.headers.get('retry-after')) || 60 });
+    if (!res.ok) throw new SourceError('github', { status: res.status });
+    return res.json();
+  };
+  const all = async (path, pick, max = 10) => {
+    const out = [];
+    for (let page = 1; page <= max; page++) {
+      const part = pick(await get(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`)) || [];
+      out.push(...part);
+      if (part.length < 100) break;
+    }
+    return out;
+  };
+  const { login } = await get('/user');
+  const installs = await all('/user/installations', (r) => r.installations);
+  const repos = new Map();
+  for (const i of installs) {
+    for (const r of await all(`/user/installations/${i.id}/repositories`, (x) => x.repositories)) {
+      if (r.pushed_at && Number(r.pushed_at.slice(0, 4)) >= year) repos.set(r.id, r);
+    }
+  }
+  const seen = new Map();
+  const queue = [...repos.values()];
+  let done = 0;
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    for (let r = queue.shift(); r; r = queue.shift()) {
+      const list = await all(`/repos/${r.full_name}/commits?author=${encodeURIComponent(login)}&since=${year - 1}-12-31T00:00:00Z&until=${year + 1}-01-02T00:00:00Z`, (x) => x, 20);
+      for (const c of list) seen.set(c.sha, { repo: r.name, date: c.commit.author.date });
+      onProgress(++done / repos.size);
+    }
+  }));
+  try {
+    const open = await fromGitHub(login, year);
+    if (!open.sampled) for (const c of open.commits) if (!seen.has(c.sha)) seen.set(c.sha, c);
+  } catch { /* la recherche publique n'est qu'un complément */ }
+  const commits = [...seen.values()];
+  if (!commits.length) throw new SourceError('empty');
+  return { login, commits };
+}
+
 /** PowerShell 5 écrit en UTF-16 : on regarde la marque d'ordre des octets. */
 export function decodeText(buffer) {
   const b = new Uint8Array(buffer);

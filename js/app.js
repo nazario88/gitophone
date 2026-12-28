@@ -2,7 +2,8 @@ import { buildScore, encodeScore, decodeScore } from './score.js';
 import { compose, bestWindow, rng } from './compose.js';
 import { fromGitHub, parseLog, decodeText, SourceError } from './sources.js';
 import { Player } from './player.js';
-import { drawCard, drawReader, drawPoster, COLORS } from './card.js';
+import { drawGrid, drawLanes, drawHead, drawScene, COLORS } from './view.js';
+import { RELAY, readPrivate } from './private.js';
 import { renderWav } from './organ.js';
 import { recordClip, videoType } from './video.js';
 import { t, lang, setLang } from './i18n.js';
@@ -16,6 +17,7 @@ let piece;
 let link = SITE;
 let recording = null;
 let busy = 0;
+const BACKING = ['bass', 'chord', 'bell', 'kick', 'snare', 'hat'];
 
 // ---- Le morceau courant ----
 
@@ -23,7 +25,7 @@ const count = (n) => n.toLocaleString(lang);
 const titleOf = (p) => t.title(t.forms[p.form], t.tonics[p.tonic], p.minor);
 const lineOf = (p) => (p.score.source === 'demo' ? t.demo : t.line(p.score.name, count(p.score.total), p.score.year));
 const voiceName = (v, i) => (v.others ? t.others(v.others) : v.label && v.label !== '?' ? v.label : i === 5 ? t.others(0) : t.project(i + 1));
-const texts = () => ({ title: titleOf(piece), line: lineOf(piece), months: t.months, silence: t.silence, url: SITE.replace(/^https?:\/\//, '').replace(/\/$/, '') });
+const texts = () => ({ title: titleOf(piece), line: lineOf(piece), months: t.months, url: SITE.replace(/^https?:\/\//, '').replace(/\/$/, '') });
 
 async function show(score) {
   recording?.abort();
@@ -36,42 +38,45 @@ async function show(score) {
   render();
 }
 
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+
+function track(color, name, sub, n, voices) {
+  const box = make('input', { type: 'checkbox', checked: !voices.every((v) => player.muted.has(v)) });
+  box.style.setProperty('--voice', color);
+  box.addEventListener('change', () => voices.forEach((v) => player.mute(v, !box.checked)));
+  const who = make('span', { className: 'who', title: name }, name, make('small', { textContent: sub }));
+  return make('li', {}, make('label', {}, box, who, make('small', { className: 'n', textContent: n })));
+}
+
 function render() {
   const { score } = piece;
   const demo = score.source === 'demo';
   $('piece-title').textContent = titleOf(piece);
   $('piece-line').textContent = lineOf(piece);
-  $('card').setAttribute('aria-label', t.card(titleOf(piece), lineOf(piece)));
+  $('view').setAttribute('aria-label', t.view(titleOf(piece), lineOf(piece)));
   $('seek').max = piece.length;
   $('seek').setAttribute('aria-label', t.position);
-  $('band-intro').textContent = demo ? t.bandDemo : t.bandIntro;
-  $('band').replaceChildren(...score.voices.map((v, i) => {
-    const li = document.createElement('li');
-    const label = document.createElement('label');
-    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !player.muted.has(i) });
-    box.addEventListener('change', () => player.mute(i, !box.checked));
-    const hole = Object.assign(document.createElement('span'), { className: 'hole' });
-    const inner = document.createElement('i');
-    inner.style.background = COLORS.voices[i];
-    hole.append(inner);
-    const who = Object.assign(document.createElement('span'), { className: 'who' });
-    who.append(Object.assign(document.createElement('b'), { textContent: t.instruments[i] }), ` ${voiceName(v, i)}`);
-    const n = Object.assign(document.createElement('span'), { className: 'n', textContent: v.count ? count(v.count) : '' });
-    label.append(box, hole, who, n);
-    li.append(label);
-    return li;
-  }));
+  $('total').textContent = clock(piece.seconds);
+  document.querySelectorAll('.days span').forEach((el, i) => { el.textContent = t.days[i]; });
+  $('band').replaceChildren(
+    ...score.voices.map((v, i) => track(COLORS.voices[i], voiceName(v, i), t.instruments[i], v.count ? count(v.count) : '', [i])),
+    track(COLORS.rhythm, t.rhythm, t.rhythmSub, '', BACKING),
+  );
+  $('nudge').hidden = score.source !== 'github' || score.total >= 150;
+  $('nudge-text').textContent = t.nudge(count(score.total));
   $('share-note').textContent = demo ? t.shareDemo : score.source === 'github' ? t.shareLink : t.shareFile;
   $('link').value = link;
   $('link').setAttribute('aria-label', t.linkLabel);
-  const mine = score.source === 'file' || !score.name;
+  const mine = score.source === 'file' || score.source === 'private' || !score.name;
   const post = demo ? 'Git de Barbarie' : mine ? t.post(titleOf(piece), score.year) : t.postOther(score.name, titleOf(piece), score.year);
   $('to-x').href = `https://x.com/intent/post?text=${encodeURIComponent(post)}&url=${encodeURIComponent(link)}`;
   $('to-bsky').href = `https://bsky.app/intent/compose?text=${encodeURIComponent(`${post} ${link}`)}`;
+  $('to-in').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
   $('native').hidden = !navigator.share;
   $('native').onclick = () => navigator.share({ title: 'Git de Barbarie', text: post, url: link }).catch(() => {});
-  $('play').textContent = player.playing ? t.pause : t.play;
   $('lang').textContent = t.other;
+  playState();
   commands();
 }
 
@@ -114,16 +119,13 @@ async function fromUser(user, year, autoplay) {
     await show(buildScore(commits, { year, name: user, source: 'github', total }));
     history.replaceState(null, '', link);
     $('status').textContent = `${t.ready(count(total))}${sampled ? ` ${t.sampled}` : ''}`;
-    if (autoplay) { await player.play(0); $('play').focus({ preventScroll: true }); reveal(); }
+    if (autoplay) { await player.play(0); $('play').focus({ preventScroll: true }); }
   } catch (e) {
     if (job !== busy) return;
     if (!(e instanceof SourceError)) console.error(e);
     $('status').textContent = (t.errors[e.code] || t.errors.network)(e);
   } finally { if (job === busy) button.disabled = false; }
 }
-
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const reveal = () => $('card').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
 
 // ---- Formulaire ----
 
@@ -148,6 +150,44 @@ $('form').addEventListener('submit', (e) => {
   fromUser(user.value, Number($('year').value), true);
 });
 
+/** Morceau venu d'une source privée : on ferme la fenêtre et on joue. */
+async function adopt(score) {
+  busy++;
+  $('form').querySelector('button').disabled = false;
+  await show(score);
+  $('status').textContent = t.ready(count(score.total));
+  $('private').close();
+  history.replaceState(null, '', SITE);
+  await player.play(0);
+}
+
+// ---- Projets privés ----
+
+$('authorize').hidden = !RELAY;
+$('by-file').open = !RELAY;
+let asking = null;
+$('connect').addEventListener('click', async () => {
+  const year = Number($('year').value);
+  const say = (m) => { $('connect-status').textContent = m; };
+  asking?.abort();
+  const mine = new AbortController();
+  asking = mine;
+  say(t.waiting);
+  try {
+    const { login, commits, cut } = await readPrivate(year, { signal: mine.signal, onProgress: (p) => say(t.reading(Math.round(p * 100))) });
+    const score = buildScore(commits, { year, name: login, source: 'private' });
+    if (!score.events.length) throw new SourceError('empty');
+    await adopt(score);
+    say('');
+    $('status').textContent += ` ${cut ? t.cut : t.notCut}`;
+  } catch (e) {
+    if (asking !== mine) return;
+    if (!(e instanceof SourceError)) console.error(e);
+    say(t[e.code] || (t.errors[e.code] || t.errors.network)(e));
+  } finally { if (asking === mine) asking = null; }
+});
+$('private').addEventListener('close', () => { asking?.abort(); });
+
 $('file').addEventListener('change', async (e) => {
   const files = [...e.target.files];
   e.target.value = '';
@@ -157,70 +197,42 @@ $('file').addEventListener('change', async (e) => {
   const score = buildScore(parseLog(text), { year, name: user.validity.valid ? user.value : '', source: 'file' });
   if (!score.events.length) { $('file-error').textContent = t.noFile(year); return; }
   $('file-error').textContent = t.ready(count(score.total));
-  busy++;
-  $('form').querySelector('button').disabled = false;
-  $('status').textContent = '';
-  await show(score);
-  history.replaceState(null, '', SITE);
-  await player.play(0);
-  reveal();
+  await adopt(score);
 });
 
-// ---- Lecture, manivelle, carton ----
+// ---- Lecture ----
 
-player.onstate = () => { $('play').textContent = player.playing ? t.pause : t.play; };
-$('play').addEventListener('click', () => {
+function playState() {
+  $('play').classList.toggle('on', player.playing);
+  $('play').setAttribute('aria-label', player.playing ? t.pause : t.play);
+}
+player.onstate = playState;
+function toggle() {
   if (recording) return recording.abort();
-  player.setRate(1);
   return player.playing ? player.stop() : player.play();
+}
+$('play').addEventListener('click', toggle);
+addEventListener('keydown', (e) => {
+  if (e.key !== ' ' || e.target.closest('button, input, select, textarea, a, summary, pre, dialog')) return;
+  e.preventDefault();
+  toggle();
 });
 $('seek').addEventListener('input', (e) => { if (!recording) player.seek(Number(e.target.value)); });
+$('speed').addEventListener('change', (e) => { if (!recording) player.setRate(Number(e.target.value)); });
+$('volume').addEventListener('input', (e) => player.setVolume(Number(e.target.value)));
 
-const crank = $('crank');
-let turning = null;
-const angleAt = (e) => {
-  const r = crank.getBoundingClientRect();
-  return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2);
-};
-crank.addEventListener('pointerdown', (e) => {
-  if (recording) return;
-  crank.setPointerCapture(e.pointerId);
-  turning = { angle: angleAt(e), moved: 0, at: performance.now(), rate: 0 };
-  player.setRate(0);
-  if (!player.playing) player.play();
-});
-crank.addEventListener('pointermove', (e) => {
-  if (!turning) return;
-  const a = angleAt(e);
-  turning.moved += Math.atan2(Math.sin(a - turning.angle), Math.cos(a - turning.angle));
-  turning.angle = a;
-});
-const letGo = () => { if (turning) { turning = null; player.setRate(1); } };
-crank.addEventListener('pointerup', letGo);
-crank.addEventListener('pointercancel', letGo);
-setInterval(() => {
-  if (!turning) return;
-  // Un tour de manivelle = une mesure
-  const now = performance.now();
-  const bars = Math.max(0, turning.moved) / (2 * Math.PI);
-  const wanted = (bars * 7 * piece.eighth) / ((now - turning.at) / 1000);
-  turning.rate += (wanted - turning.rate) * 0.35;
-  turning.moved = 0;
-  turning.at = now;
-  player.setRate(clamp(turning.rate < 0.03 ? 0 : turning.rate, 0, 3));
-}, 60);
-
-const canvas = $('card');
+const canvas = $('view');
 const g = canvas.getContext('2d');
-const scaleOf = (w) => clamp(w / 48, 13, 27);
 let drag = null;
+const at = (e) => { const r = canvas.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * piece.length; };
 canvas.addEventListener('pointerdown', (e) => {
   if (recording) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, p: player.position, was: player.playing };
+  drag = { was: player.playing };
   player.stop();
+  player.seek(at(e));
 });
-canvas.addEventListener('pointermove', (e) => { if (drag) player.seek(drag.p - (e.clientX - drag.x) / scaleOf(canvas.clientWidth)); });
+canvas.addEventListener('pointermove', (e) => { if (drag) player.seek(at(e)); });
 const drop = () => { if (drag) { const { was } = drag; drag = null; if (was) player.play(); } };
 canvas.addEventListener('pointerup', drop);
 canvas.addEventListener('pointercancel', drop);
@@ -232,23 +244,54 @@ function frame() {
   const [w, h] = [canvas.clientWidth, canvas.clientHeight];
   const dpr = Math.min(2, devicePixelRatio || 1);
   const pos = player.position;
-  const state = [w, h, dpr, pos, player.playing, [...player.muted], lang, piece.score.name, piece.notes.length, document.fonts.status].join();
-  if (state === drawn) return;
+  const live = player.playing;
+  const state = [w, h, dpr, pos, live, [...player.muted], lang, piece.score.name, piece.notes.length, document.fonts.status].join();
+  if (state === drawn || !w) return;
   drawn = state;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const scale = scaleOf(w);
-  const reader = Math.round(w * 0.3);
-  const box = { x: 0, y: 22, w, h: h - 44, scale };
-  drawCard(g, piece, { ...box, from: pos - reader / scale, now: player.playing ? pos : -1, muted: player.muted, months: t.months, silence: t.silence });
-  drawReader(g, reader, box.y, box.h);
-  if (document.activeElement !== $('seek') || player.playing) $('seek').value = pos;
-  $('wheel').style.transform = `rotate(${(pos / 7) * 360}deg)`;
+  const css = getComputedStyle(document.documentElement);
+  const grid = parseFloat(css.getPropertyValue('--grid'));
+  const lane = parseFloat(css.getPropertyValue('--lane'));
+  const inner = { x: 0, w, pos, live, muted: player.muted };
+  drawGrid(g, piece, { ...inner, y: 0, h: grid, months: t.months });
+  drawLanes(g, piece, { ...inner, y: grid, lane });
+  if (pos > 0 || live) drawHead(g, (pos / piece.length) * w, 24, h - 24);
+  if (document.activeElement !== $('seek') || live) $('seek').value = pos;
+  $('now').textContent = clock(pos * piece.eighth);
 }
 requestAnimationFrame(frame);
+
+// ---- Fenêtres ----
+
+for (const d of document.querySelectorAll('dialog')) {
+  d.querySelector('[data-close]').addEventListener('click', () => d.close());
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    d.addEventListener('click', (e) => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  }
+}
+const openPrivate = () => { $('connect-status').textContent = ''; $('private').showModal(); };
+$('open-private').addEventListener('click', openPrivate);
+$('nudge-go').addEventListener('click', openPrivate);
+function poster(c) {
+  c.width = 1200; c.height = 675;
+  drawScene(c.getContext('2d'), piece, { w: 1200, h: 675, text: texts(), muted: player.muted });
+}
+$('open-share').addEventListener('click', async () => {
+  await document.fonts.ready;
+  poster($('poster'));
+  $('poster').setAttribute('aria-label', t.view(titleOf(piece), lineOf(piece)));
+  $('file-status').textContent = '';
+  $('share').showModal();
+});
+$('share').addEventListener('close', () => recording?.abort());
 
 // ---- Copier, télécharger ----
 
@@ -294,7 +337,7 @@ async function making(button, work) {
 $('get-image').addEventListener('click', (e) => making(e.currentTarget, async () => {
   await document.fonts.ready;
   const c = document.createElement('canvas');
-  drawPoster(c, piece, texts());
+  poster(c);
   save(await new Promise((ok, ko) => { c.toBlob((b) => (b ? ok(b) : ko(new Error('blob'))), 'image/png'); }), 'png');
   return t.saved;
 }));
@@ -319,7 +362,7 @@ $('get-video').addEventListener('click', (e) => making(e.currentTarget, async ()
     if (!clip) return t.stopped;
     save(clip.blob, clip.ext);
     return clip.ext === 'mp4' ? t.saved : t.savedWebm;
-  } finally { recording = null; }
+  } finally { recording = null; player.setRate(Number($('speed').value)); }
 }));
 
 $('lang').addEventListener('click', () => { setLang(lang === 'fr' ? 'en' : 'fr'); render(); });

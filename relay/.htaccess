@@ -1,0 +1,4 @@
+# config.php contient le secret de la GitHub App : jamais servi directement.
+<FilesMatch "^(config\.php|\..*)$">
+    Require all denied
+</FilesMatch>

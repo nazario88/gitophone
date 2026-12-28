@@ -1,4 +1,4 @@
-// Lecture : la position avance au rythme de la manivelle, le son est programmé un peu en avance.
+// Lecture : la position avance au rythme choisi, le son est programmé un peu en avance.
 import { createOrgan } from './organ.js';
 
 export class Player {
@@ -7,6 +7,7 @@ export class Player {
     this.piece = null;
     this.playing = false;
     this.rate = 1;
+    this.volume = 0.9;
     this.pos = 0;
     this.onstate = () => {};
   }
@@ -30,7 +31,10 @@ export class Player {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
+      // Le volume agit après la prise vidéo : l'enregistrement garde son niveau
+      this.speaker = this.ctx.createGain();
+      this.speaker.gain.value = this.volume;
+      this.master.connect(this.speaker).connect(this.ctx.destination);
     }
     await this.ctx.resume();
     clearInterval(this.timer);
@@ -84,6 +88,11 @@ export class Player {
   seek(p) {
     const at = Math.max(0, Math.min(this.piece.length - 0.01, p));
     if (this.playing) this.play(at); else this.pos = at;
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    this.speaker?.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 
   mute(voice, on) {
