@@ -69,12 +69,12 @@ function render() {
   $('link').value = link;
   $('link').setAttribute('aria-label', t.linkLabel);
   const mine = score.source === 'file' || score.source === 'private' || !score.name;
-  const post = demo ? 'Git de Barbarie' : mine ? t.post(titleOf(piece), score.year) : t.postOther(score.name, titleOf(piece), score.year);
+  const post = demo ? 'Gitophone' : mine ? t.post(titleOf(piece), score.year) : t.postOther(score.name, titleOf(piece), score.year);
   $('to-x').href = `https://x.com/intent/post?text=${encodeURIComponent(post)}&url=${encodeURIComponent(link)}`;
   $('to-bsky').href = `https://bsky.app/intent/compose?text=${encodeURIComponent(`${post} ${link}`)}`;
   $('to-in').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
   $('native').hidden = !navigator.share;
-  $('native').onclick = () => navigator.share({ title: 'Git de Barbarie', text: post, url: link }).catch(() => {});
+  $('native').onclick = () => navigator.share({ title: 'Gitophone', text: post, url: link }).catch(() => {});
   $('lang').textContent = t.other;
   playState();
   commands();
@@ -326,7 +326,7 @@ if ('CommandEvent' in window) {
 function save(blob, ext) {
   const a = Object.assign(document.createElement('a'), {
     href: URL.createObjectURL(blob),
-    download: `git-de-barbarie-${[piece.score.name, piece.score.year].filter(Boolean).join('-')}.${ext}`,
+    download: `gitophone-${[piece.score.name, piece.score.year].filter(Boolean).join('-')}.${ext}`,
   });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);

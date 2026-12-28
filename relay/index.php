@@ -1,6 +1,6 @@
 <?php
 /**
- * Relais d'autorisation de Git de Barbarie.
+ * Relais d'autorisation de Gitophone.
  *
  * GitHub n'accepte d'échanger un code contre un jeton que depuis un serveur. Ce fichier ne fait que ça :
  * il transmet le jeton à la page qui l'a demandé, puis le révoque sur demande. Il n'écrit ni jeton, ni pseudo,
@@ -63,7 +63,7 @@ function hand(array $message, string $site): never
 {
     $json = json_encode(['source' => 'git-de-barbarie'] + $message, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     $to = json_encode($site);
-    page('Retour à Git de Barbarie', '<p>Tu peux fermer cette fenêtre.</p>', "if(window.opener)window.opener.postMessage($json,$to);window.close();");
+    page('Retour à Gitophone', '<p>Tu peux fermer cette fenêtre.</p>', "if(window.opener)window.opener.postMessage($json,$to);window.close();");
 }
 
 function newState(bool $local): string
@@ -89,7 +89,7 @@ if ($action === 'setup' || $action === 'created') {
         if (!is_string($_GET['key'] ?? null) || !hash_equals(SETUP_HASH, hash('sha256', $_GET['key']))) { http_response_code(403); page('Clé refusée', '<p>Vérifie le lien d\'installation.</p>'); }
         $state = newState($local);
         $manifest = htmlspecialchars(json_encode([
-            'name' => 'Git de Barbarie',
+            'name' => 'Gitophone',
             'url' => SITE_URL,
             'description' => 'Ton année de commits en musique. Lecture seule, rien n\'est conservé.',
             'public' => true,

@@ -1,6 +1,6 @@
 // Le français est dans la page ; l'anglais remplace.
 const EN = {
-  docTitle: 'Git de Barbarie: hear your year of code',
+  docTitle: 'Gitophone: hear your year of code',
   h1: 'Hear your year of code', lead: 'Each project becomes an instrument, each week a bar. Enter your GitHub username to hear what you built.',
   user: 'GitHub username', userError: 'Enter a GitHub username: letters, digits and hyphens.', year: 'Year', compose: 'Compose',
   addPrivate: 'Add my private projects', speed: 'Speed', volume: 'Volume', share: 'Share',

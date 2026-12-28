@@ -1,4 +1,4 @@
-# Git de Barbarie
+# Gitophone
 
 Écoute ton année de code : **https://nazario88.github.io/git-de-barbarie/**
 
