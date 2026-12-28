@@ -64,6 +64,7 @@ test('GitHub : pseudo inconnu, gros volume, limite', async () => {
     const r = await fromGitHub('zoe', 2024);
     assert.equal(calls(), 7);
     assert.equal(r.commits.length, 600);
+    assert.equal(r.total, 54000);
     assert.equal(r.commits[0].weight, 90);
     globalThis.fetch = async () => new Response('{}', { status: 403, headers: { 'retry-after': '30' } });
     await assert.rejects(fromGitHub('zoe', 2024), { code: 'limit', seconds: 31 });

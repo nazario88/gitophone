@@ -28,7 +28,7 @@ async function search(user, from, to, page, sort) {
   const own = json.items.filter((x) => x.author?.login?.toLowerCase() === user.toLowerCase());
   if (json.items.length && !own.length) throw new SourceError('unknown-user');
   // On ne garde que le nom du dépôt et la date.
-  return { total: json.total_count, items: own.map((x) => ({ sha: x.sha, repo: x.repository.name, date: x.commit.author.date })) };
+  return { total: json.total_count, seen: json.items.length, items: own.map((x) => ({ sha: x.sha, repo: x.repository.name, date: x.commit.author.date })) };
 }
 
 /** Dix requêtes par minute sans compte : on en utilise sept au maximum. */
@@ -50,11 +50,13 @@ export async function fromGitHub(user, year, onProgress = () => {}) {
       onProgress(m / 12);
       const end = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
       const part = await search(user, `${year}-${pad(m)}-01`, `${year}-${pad(m + 1)}-${pad(end)}`, 1, false);
-      const weight = part.items.length ? part.total / part.items.length : 1;
+      const weight = part.seen ? part.total / part.seen : 1;
       part.items.forEach((c) => seen.set(c.sha, { ...c, weight }));
     }
   }
-  return { commits: [...seen.values()], total, sampled: total > 500 };
+  // Quelques résultats viennent d'autres auteurs : on compte ce qui reste, pas ce que GitHub annonce.
+  const commits = [...seen.values()];
+  return { commits, total: Math.round(commits.reduce((s, c) => s + (c.weight || 1), 0)), sampled: total > 500 };
 }
 
 /** PowerShell 5 écrit en UTF-16 : on regarde la marque d'ordre des octets. */

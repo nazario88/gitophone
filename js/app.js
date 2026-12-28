@@ -107,7 +107,9 @@ async function fromUser(user, year, autoplay) {
   button.disabled = true;
   $('status').textContent = t.loading;
   try {
-    const { commits, total, sampled } = await fromGitHub(user, year);
+    const { commits, total, sampled } = await fromGitHub(user, year, (p) => {
+      if (job === busy) $('status').textContent = `${t.loading} ${Math.round(p * 100)} %`;
+    });
     if (job !== busy) return;
     await show(buildScore(commits, { year, name: user, source: 'github', total }));
     history.replaceState(null, '', link);
