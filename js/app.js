@@ -3,7 +3,7 @@ import { compose, bestWindow, rng } from './compose.js';
 import { fromGitHub, parseLog, decodeText, SourceError } from './sources.js';
 import { Player } from './player.js';
 import { drawGrid, drawLanes, drawHead, drawScene, COLORS } from './view.js';
-import { RELAY, readPrivate } from './private.js';
+import { isReady, readPrivate } from './private.js';
 import { renderWav } from './organ.js';
 import { recordClip, videoType } from './video.js';
 import { t, lang, setLang } from './i18n.js';
@@ -163,8 +163,6 @@ async function adopt(score) {
 
 // ---- Projets privés ----
 
-$('authorize').hidden = !RELAY;
-$('by-file').open = !RELAY;
 let asking = null;
 $('connect').addEventListener('click', async () => {
   const year = Number($('year').value);
@@ -277,7 +275,14 @@ for (const d of document.querySelectorAll('dialog')) {
     });
   }
 }
-const openPrivate = () => { $('connect-status').textContent = ''; $('private').showModal(); };
+let ready = false;
+const openPrivate = async () => {
+  $('connect-status').textContent = '';
+  ready ||= await isReady();
+  $('authorize').hidden = !ready;
+  $('by-file').open = !ready;
+  if (!$('private').open) $('private').showModal();
+};
 $('open-private').addEventListener('click', openPrivate);
 $('nudge-go').addEventListener('click', openPrivate);
 function poster(c) {

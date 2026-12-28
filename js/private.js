@@ -2,8 +2,13 @@
 import { fromToken, SourceError } from './sources.js';
 
 /** Adresse du relais (voir relay/index.php). Vide : seule la méthode par fichier est proposée. */
-export const RELAY = '';
+export const RELAY = 'https://www.innospira.fr/toolbox/git-de-barbarie/';
 const ORIGIN = RELAY && new URL(RELAY).origin;
+
+/** Le relais n'est contacté qu'à l'ouverture de la fenêtre, jamais au chargement de la page. */
+export const isReady = () => (RELAY
+  ? fetch(`${RELAY}?a=ready`, { credentials: 'omit', signal: AbortSignal.timeout(6000) }).then((r) => r.json()).then((r) => r.ready === true).catch(() => false)
+  : Promise.resolve(false));
 
 function askToken(signal) {
   const [w, h] = [Math.min(1000, screen.availWidth), Math.min(760, screen.availHeight)];
